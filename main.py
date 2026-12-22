@@ -1,39 +1,77 @@
 import os
 import time
+
 import keyboard
 import pyperclip
 
-KLASOR = os.path.dirname(os.path.abspath(__file__))
-DOSYA = os.path.join(KLASOR, "bilmediklerim.txt")
 
-kayitli = set()
-if os.path.exists(DOSYA):
-    with open(DOSYA, "r", encoding="utf-8") as f:
-        kayitli = {s.strip().lower() for s in f if s.strip()}
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_FILE = os.path.join(BASE_DIR, "bilmediklerim.txt")
 
-def kaydet():
-    pyperclip.copy("")              # panoyu önce boşalt
-    keyboard.send("ctrl+c")         # seçili metni kopyala
-    time.sleep(0.15)
-    kelime = pyperclip.paste().strip()
-    if not kelime:                  # hiçbir şey seçili değilse boş kalır, kaydetmez
-        print("  (secili kelime yok)")
+CAPTURE_HOTKEY = "caps lock"
+EXIT_HOTKEY = "esc"
+MAX_LENGTH = 100
+CLIPBOARD_DELAY = 0.15
+
+saved_words = set()
+
+
+def load_words():
+    """Load previously saved words."""
+    if os.path.exists(OUTPUT_FILE):
+        with open(OUTPUT_FILE, "r", encoding="utf-8") as file:
+            saved_words.update(
+                line.strip().lower()
+                for line in file
+                if line.strip()
+            )
+
+
+def capture_word():
+    """Capture and save the selected text."""
+    pyperclip.copy("")
+    keyboard.send("ctrl+c")
+    time.sleep(CLIPBOARD_DELAY)
+
+    word = pyperclip.paste().strip()
+
+    if not word:
+        print("No text selected.")
         return
-    kelime = " ".join(kelime.split())
-    if len(kelime) > 100:           # yanlışlıkla koca bir blok seçilirse atla
-        print("  (cok uzun, atlandi)")
-        return
-    if kelime.lower() in kayitli:
-        print(f"  zaten var: {kelime}")
-        return
-    with open(DOSYA, "a", encoding="utf-8") as f:
-        f.write(kelime + "\n")
-    kayitli.add(kelime.lower())
-    print(f"  kaydedildi: {kelime}")
 
-keyboard.add_hotkey("caps lock", kaydet, suppress=True)
+    word = " ".join(word.split())
 
-print("Hazir.")
-print(f"Liste: {DOSYA}")
-print("Word'de bir kelime sec -> F4. Cikmak icin Esc.")
-keyboard.wait("esc")
+    if len(word) > MAX_LENGTH:
+        print("Selection is too long. Skipped.")
+        return
+
+    if word.lower() in saved_words:
+        print(f"Already saved: {word}")
+        return
+
+    with open(OUTPUT_FILE, "a", encoding="utf-8") as file:
+        file.write(word + "\n")
+
+    saved_words.add(word.lower())
+    print(f"Saved: {word}")
+
+
+def main():
+    load_words()
+
+    keyboard.add_hotkey(
+        CAPTURE_HOTKEY,
+        capture_word,
+        suppress=True
+    )
+
+    print("Vocabulary Capture is ready.")
+    print(f"Output file: {OUTPUT_FILE}")
+    print(f"Select text and press {CAPTURE_HOTKEY.upper()}.")
+    print(f"Press {EXIT_HOTKEY.upper()} to exit.")
+
+    keyboard.wait(EXIT_HOTKEY)
+
+
+if __name__ == "__main__":
+    main()
